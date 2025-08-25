@@ -1,4 +1,3 @@
-
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import {
   SafeAreaView,
@@ -11,6 +10,7 @@ import {
   Share,
   Animated,
   Easing,
+  Platform,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
@@ -59,14 +59,18 @@ const RAW_TIPS = [
 type Tip = { id: string; title: string; text: string };
 const TIPS: Tip[] = RAW_TIPS.map((t, i) => ({ id: String(i + 1), title: `Tip #${i + 1}`, text: t }));
 
+const isBigIPhone = Platform.OS === 'ios' && Math.max(W, H) >= 900;
+const TOP_DELTA = Platform.OS === 'android' ? 20 : (isBigIPhone ? -20 : 0);
+
 export default function TipsScreen() {
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
   const insets = useSafeAreaInsets();
   const blockerH = TAB_BAR_H + insets.bottom;
+  const topPad = Math.max(12, insets.top + 8 + TOP_DELTA);
 
   const contX = useRef(new Animated.Value(W * 0.5)).current;
   const contScale = useRef(new Animated.Value(0.98)).current;
-  const contTilt = useRef(new Animated.Value(1)).current; 
+  const contTilt = useRef(new Animated.Value(1)).current;
   const contOpacity = useRef(new Animated.Value(0)).current;
 
   const runEnter = useCallback(() => {
@@ -154,19 +158,19 @@ export default function TipsScreen() {
         }}
       >
         <ScrollView
-          contentContainerStyle={{ paddingHorizontal: 16 * SZ, paddingBottom: blockerH + 24 }}
+          contentContainerStyle={{ paddingTop: topPad, paddingHorizontal: 16 * SZ, paddingBottom: blockerH + 24 }}
           showsVerticalScrollIndicator={false}
           onLayout={() => animateList(TIPS.length)}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={s.headerPill}>
+          <Animated.View style={[s.headerPill, itemStyle(0)]}>
             <Text style={s.headerPillTxt}>Security reccomendations</Text>
-          </View>
+          </Animated.View>
 
           {TIPS.map((tip, i) => {
             const saved = savedIds.has(tip.id);
             return (
-              <Animated.View key={tip.id} style={[s.card, itemStyle(i)]}>
+              <Animated.View key={tip.id} style={[s.card, itemStyle(i + 1)]}>
                 <Text style={s.tipTitle}>{tip.title}</Text>
                 <Text style={s.tipText}>{tip.text}</Text>
 

@@ -1,4 +1,3 @@
-
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
   SafeAreaView,
@@ -12,9 +11,11 @@ import {
   Dimensions,
   Animated,
   Easing,
+  Platform,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const C = {
   bg: '#C6021E',
@@ -27,9 +28,11 @@ const C = {
 const TAB_BAR_H = 100;
 const { width: W, height: H } = Dimensions.get('window');
 const isSmall = W < 360 || H < 680;
+const isBigIPhone = Platform.OS === 'ios' && Math.max(W, H) >= 900;
+const TOP_DELTA = Platform.OS === 'android' ? 20 : (isBigIPhone ? -20 : 0);
 
-const FS = isSmall ? 0.94 : 1;  
-const SZ = isSmall ? 0.92 : 1; 
+const FS = isSmall ? 0.94 : 1;
+const SZ = isSmall ? 0.92 : 1;
 const fs = (n: number) => Math.round(n * FS);
 
 const STORE_SETTINGS = 'protouch.settings';
@@ -50,10 +53,12 @@ const DEFAULT_SETTINGS: Settings = {
 
 export default function SettingsScreen() {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const insets = useSafeAreaInsets();
+  const topPad = Math.max(12, insets.top + 8 + TOP_DELTA);
 
   const contX = useRef(new Animated.Value(W * 0.5)).current;
   const contScale = useRef(new Animated.Value(0.98)).current;
-  const contTilt = useRef(new Animated.Value(1)).current; 
+  const contTilt = useRef(new Animated.Value(1)).current;
   const contOpacity = useRef(new Animated.Value(0)).current;
 
   const runEnter = useCallback(() => {
@@ -163,7 +168,7 @@ export default function SettingsScreen() {
           ],
         }}
       >
-        <View style={s.container}>
+        <View style={[s.container, { paddingTop: topPad }]}>
           <Animated.View style={[s.headerPill, stepStyle(0)]}>
             <Text style={s.headerPillTxt}>Settings</Text>
           </Animated.View>
@@ -189,8 +194,8 @@ export default function SettingsScreen() {
           </Animated.View>
 
           <Animated.View style={stepStyle(2)}>
-            <Pressable style={s.bigBtn} onPress={onDeleteData}>
-              <Text style={s.bigBtnTxt}>Delete app data</Text>
+            <Pressable style={[s.bigBtn, s.dangerBtn]} onPress={onDeleteData}>
+              <Text style={[s.bigBtnTxt, { color: C.white }]}>Delete app data</Text>
             </Pressable>
           </Animated.View>
 
@@ -279,4 +284,9 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   bigBtnTxt: { fontSize: fs(16), fontWeight: '800', color: '#000' },
+  dangerBtn: {
+    backgroundColor: C.bg,
+    borderWidth: 1,
+    borderColor: C.stroke,
+  },
 });

@@ -1,4 +1,3 @@
-
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   SafeAreaView,
@@ -11,9 +10,11 @@ import {
   Animated,
   Easing,
   ScrollView,
+  Platform,
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Onboarding'>;
 
@@ -22,8 +23,10 @@ const CARD_BG = '#A60018';
 
 const { width: W, height: H } = Dimensions.get('window');
 const isSmall = W <= 360 || H <= 640;
+const isBigIPhone = Platform.OS === 'ios' && Math.max(W, H) >= 900;
+const EXTRA_TOP = Platform.OS === 'android' ? 20 : (isBigIPhone ? 0 : 20);
 
-const FONT_BOOST = isSmall ? 1.12 : 1.18; 
+const FONT_BOOST = isSmall ? 1.12 : 1.18;
 const fs = (n: number) => Math.round(n * FONT_BOOST);
 
 const IMG_BASE = 397;
@@ -117,29 +120,42 @@ export default function OnboardingScreen({ navigation }: Props) {
   const fade = useRef(new Animated.Value(0)).current;
   const scale = useRef(new Animated.Value(0.94)).current;
 
+  const insets = useSafeAreaInsets();
+  const topPad = Math.max(16, insets.top + 8 + EXTRA_TOP);
+  const bottomPad = Math.max(22, insets.bottom + 12);
+  const dotsArea = 14;
+  const homeBarArea = 24;
+
   const slide = useMemo(() => SLIDES[idx], [idx]);
-
-  const imgScale = Math.min(1, (W - 48) / IMG_BASE, (H * 0.42) / IMG_BASE);
-  const imgSize = Math.round(IMG_BASE * imgScale);
-
-  const buttonArea = Math.round(CTA_H * Math.min(1, (W - 48) / CTA_W)) + 24;
-
-  const discAvailH = H - 220 - buttonArea; 
-  const discScale = Math.min(
-    1,
-    (W - 48) / DISC_CARD_W,
-    Math.max(320, discAvailH) / DISC_CARD_H
-  );
-  const discW = Math.round(DISC_CARD_W * discScale);
-  const discH = Math.round(DISC_CARD_H * discScale);
-
-  const featureScale = Math.min(1, (W - 48) / FEATURE_CARD_W);
-  const featW = Math.round(FEATURE_CARD_W * featureScale);
-  const featH = Math.round(FEATURE_CARD_H * featureScale);
 
   const btnScale = Math.min(1, (W - 48) / CTA_W);
   const btnW = Math.round(CTA_W * btnScale);
   const btnH = Math.round(CTA_H * btnScale);
+  const buttonArea = btnH + 24;
+
+  const imgScale = Math.min(1, (W - 48) / IMG_BASE, (H * 0.42) / IMG_BASE);
+  const imgSize = Math.round(IMG_BASE * imgScale);
+
+  const discWidthScale = Math.min(1, (W - 48) / DISC_CARD_W);
+  const discW = Math.round(DISC_CARD_W * discWidthScale);
+  const discMaxHByWidth = Math.round(DISC_CARD_H * discWidthScale);
+  const discAvailH = Math.max(
+    240,
+    H - topPad - bottomPad - dotsArea - homeBarArea - buttonArea - 16
+  );
+  const discH = Math.max(
+    240,
+    Math.min(discMaxHByWidth, Math.floor(discAvailH * (isSmall ? 0.68 : 0.76)))
+  );
+
+  const featWidthScale = Math.min(1, (W - 48) / FEATURE_CARD_W);
+  const featW = Math.round(FEATURE_CARD_W * featWidthScale);
+  const featMaxHByWidth = Math.round(FEATURE_CARD_H * featWidthScale);
+  const featureAvailH = Math.max(
+    120,
+    H - topPad - bottomPad - dotsArea - homeBarArea - buttonArea - imgSize - 16
+  );
+  const featH = Math.max(120, Math.min(featMaxHByWidth, featureAvailH));
 
   useEffect(() => {
     fade.setValue(0);
@@ -162,7 +178,7 @@ export default function OnboardingScreen({ navigation }: Props) {
       }, 1000);
       return () => clearInterval(t);
     }
-  }, [idx]); 
+  }, [idx]);
 
   const onNext = () => {
     if (idx < SLIDES.length - 1) setIdx(i => i + 1);
@@ -171,7 +187,17 @@ export default function OnboardingScreen({ navigation }: Props) {
 
   return (
     <SafeAreaView style={s.safe}>
-      <Animated.View style={[s.inner, { opacity: fade, transform: [{ scale }] }]}>
+      <Animated.View
+        style={[
+          s.inner,
+          {
+            paddingTop: topPad,
+            paddingBottom: bottomPad,
+            opacity: fade,
+            transform: [{ scale }],
+          },
+        ]}
+      >
         {slide.kind === 'feature' && (
           <View style={s.imageWrap}>
             <Image source={slide.image} style={{ width: imgSize, height: imgSize }} resizeMode="contain" />
@@ -237,8 +263,6 @@ const s = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 16,
-    paddingBottom: 22,
   },
 
   imageWrap: { alignItems: 'center', justifyContent: 'center' },
@@ -248,6 +272,7 @@ const s = StyleSheet.create({
     borderRadius: 16,
     paddingHorizontal: 16,
     paddingVertical: 14,
+    alignSelf: 'center',
   },
   cardTitle: { color: '#FFF', fontWeight: '800', textAlign: 'center' },
   cardText: { marginTop: 6, color: '#FDE7EB', textAlign: 'center' },
@@ -258,6 +283,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     overflow: 'hidden',
+    alignSelf: 'center',
   },
   discHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 },
   discTitle: { color: '#FFF', fontWeight: '800' },
@@ -273,6 +299,7 @@ const s = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
+    alignSelf: 'center',
   },
   ctaTxt: { color: '#000', fontWeight: '800' },
 
@@ -282,5 +309,7 @@ const s = StyleSheet.create({
     borderRadius: 2,
     backgroundColor: 'rgba(255,255,255,0.6)',
     marginTop: 4,
+    marginBottom: 20,
+    alignSelf: 'center',
   },
 });

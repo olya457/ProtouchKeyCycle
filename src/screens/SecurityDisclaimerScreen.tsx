@@ -1,14 +1,20 @@
-
 import React, { useEffect, useState } from 'react';
-import { SafeAreaView, View, Text, StyleSheet, Pressable } from 'react-native';
+import { SafeAreaView, View, Text, StyleSheet, Pressable, Platform, Dimensions } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
 import { COLORS } from '../theme/colors';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SecurityDisclaimer'>;
 
+const { width: W, height: H } = Dimensions.get('window');
+const isBigIPhone = Platform.OS === 'ios' && Math.max(W, H) >= 900;
+const EXTRA_TOP = Platform.OS === 'android' ? 20 : (isBigIPhone ? 0 : 20);
+
 export default function SecurityDisclaimerScreen({ navigation }: Props) {
   const [sec, setSec] = useState(15);
+  const insets = useSafeAreaInsets();
+  const topPad = Math.max(12, insets.top + 8 + EXTRA_TOP);
 
   useEffect(() => {
     if (sec <= 0) return;
@@ -20,7 +26,7 @@ export default function SecurityDisclaimerScreen({ navigation }: Props) {
 
   return (
     <SafeAreaView style={s.safe}>
-      <View style={s.headerWrap}>
+      <View style={[s.headerWrap, { paddingTop: topPad }]}>
         <Text style={s.header}>Security Disclaimer</Text>
       </View>
 
@@ -60,13 +66,14 @@ function Bullet({ children }: { children: React.ReactNode }) {
 }
 
 const s = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.bg }, 
-  headerWrap: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 8, alignItems: 'center' },
+  safe: { flex: 1, backgroundColor: COLORS.bg },
+  headerWrap: { paddingHorizontal: 16, paddingBottom: 8, alignItems: 'center' },
   header: { color: '#fff', fontSize: 18, fontWeight: '800' },
 
   card: {
     margin: 16, borderRadius: 16, padding: 16,
-    backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)',
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)',
   },
   badge: {
     width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.18)',

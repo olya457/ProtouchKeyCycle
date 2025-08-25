@@ -1,4 +1,3 @@
-
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   SafeAreaView,
@@ -12,9 +11,11 @@ import {
   Share,
   Animated,
   Easing,
+  Platform,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const C = {
   bg: '#C6021E',
@@ -30,7 +31,6 @@ const C = {
 const TAB_BAR_H = 100;
 const { width: W, height: H } = Dimensions.get('window');
 const isSmall = W < 360 || H < 680;
-
 const FS = isSmall ? 0.94 : 1;
 const SZ = isSmall ? 0.92 : 1;
 const fs = (n: number) => Math.round(n * FS);
@@ -56,38 +56,28 @@ const RAW_TIPS = [
 ];
 
 type Tip = { id: string; title: string; text: string };
-const ALL_TIPS: Tip[] = RAW_TIPS.map((t, i) => ({
-  id: String(i + 1),
-  title: `Tip #${i + 1}`,
-  text: t,
-}));
+const ALL_TIPS: Tip[] = RAW_TIPS.map((t, i) => ({ id: String(i + 1), title: `Tip #${i + 1}`, text: t }));
+
+const isBigIPhone = Platform.OS === 'ios' && Math.max(W, H) >= 900;
+const TOP_DELTA = Platform.OS === 'android' ? 20 : isBigIPhone ? -20 : 0;
 
 export default function SavedScreen() {
   const nav = useNavigation<any>();
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
+  const insets = useSafeAreaInsets();
+  const topPad = Math.max(12, insets.top + 8 + TOP_DELTA);
 
   const load = useCallback(async () => {
     try {
       const raw = await AsyncStorage.getItem(STORE_KEY);
-      if (raw) setSavedIds(new Set(JSON.parse(raw)));
-      else setSavedIds(new Set());
+      setSavedIds(raw ? new Set(JSON.parse(raw)) : new Set());
     } catch {}
   }, []);
 
   useEffect(() => { load(); }, [load]);
-  useFocusEffect(
-    useCallback(() => {
-      load();
-      runEnter();          
-      if (savedTipsRef.current.length > 0) animateList(savedTipsRef.current.length);
-      else runCascade();
-      return undefined;
-    }, [load])
-  );
+  useFocusEffect(useCallback(() => { load(); runEnter(); return undefined; }, [load]));
 
   const savedTips = useMemo(() => ALL_TIPS.filter(t => savedIds.has(t.id)), [savedIds]);
-  const savedTipsRef = useRef<Tip[]>([]);
-  savedTipsRef.current = savedTips;
 
   const toggleSave = (id: string) => {
     setSavedIds(prev => {
@@ -99,14 +89,12 @@ export default function SavedScreen() {
   };
 
   const onShare = async (tip: Tip) => {
-    try {
-      await Share.share({ message: `${tip.title}\n${tip.text}` });
-    } catch {}
+    try { await Share.share({ message: `${tip.title}\n${tip.text}` }); } catch {}
   };
 
   const contX = useRef(new Animated.Value(W * 0.5)).current;
   const contScale = useRef(new Animated.Value(0.98)).current;
-  const contTilt = useRef(new Animated.Value(1)).current; 
+  const contTilt = useRef(new Animated.Value(1)).current;
   const contOpacity = useRef(new Animated.Value(0)).current;
 
   const runEnter = useCallback(() => {
@@ -130,6 +118,7 @@ export default function SavedScreen() {
       stepA.map(v => Animated.timing(v, { toValue: 1, duration: 360, easing: Easing.out(Easing.cubic), useNativeDriver: true }))
     ).start();
   }, [stepA]);
+
   const stepStyle = (i: number) => ({
     opacity: stepA[i].interpolate({ inputRange: [0, 1], outputRange: [0, 1] }),
     transform: [
@@ -144,6 +133,7 @@ export default function SavedScreen() {
       itemAnims.current = Array.from({ length: len }, (_, i) => itemAnims.current[i] ?? new Animated.Value(0));
     }
   };
+
   const animateList = useCallback((len: number) => {
     ensureItemAnims(len);
     const anims = itemAnims.current.slice(0, len).map(v => {
@@ -152,6 +142,7 @@ export default function SavedScreen() {
     });
     Animated.stagger(70, anims).start();
   }, []);
+
   const itemStyle = (i: number) => ({
     opacity: (itemAnims.current[i] ?? new Animated.Value(1)).interpolate({ inputRange: [0, 1], outputRange: [0, 1] }),
     transform: [
@@ -160,6 +151,11 @@ export default function SavedScreen() {
       { rotateZ: (itemAnims.current[i] ?? new Animated.Value(1)).interpolate({ inputRange: [0, 1], outputRange: ['2deg', '0deg'] }) },
     ],
   });
+
+  useEffect(() => {
+    if (savedTips.length > 0) animateList(savedTips.length);
+    else runCascade();
+  }, [savedTips.length, animateList, runCascade]);
 
   return (
     <SafeAreaView style={s.safe}>
@@ -176,24 +172,15 @@ export default function SavedScreen() {
         }}
       >
         <ScrollView
-          contentContainerStyle={{ paddingHorizontal: 16 * SZ, paddingBottom: TAB_BAR_H + 24 }}
+          contentContainerStyle={{ paddingTop: topPad, paddingHorizontal: 16, paddingBottom: TAB_BAR_H + 24 }}
           showsVerticalScrollIndicator={false}
-          onLayout={() => {
-            if (savedTips.length > 0) animateList(savedTips.length);
-          }}
         >
           {savedTips.length === 0 ? (
-            <Animated.View style={[s.headerPill, stepStyle(0)]}>
-              <Text style={s.headerPillTxt}>SAVED reccomendations</Text>
-            </Animated.View>
-          ) : (
-            <View style={s.headerPill}>
-              <Text style={s.headerPillTxt}>SAVED reccomendations</Text>
-            </View>
-          )}
-
-          {savedTips.length === 0 ? (
             <>
+              <Animated.View style={[s.headerPill, stepStyle(0)]}>
+                <Text style={s.headerPillTxt}>SAVED reccomendations</Text>
+              </Animated.View>
+
               <Animated.View style={[s.emptyWrap, { marginTop: 24 * SZ }, stepStyle(1)]}>
                 <Image
                   source={require('../assets/tips.png')}
@@ -201,7 +188,10 @@ export default function SavedScreen() {
                   resizeMode="contain"
                 />
               </Animated.View>
-              <Text style={s.emptyTxt}>There is no reccomendations now</Text>
+
+              <Animated.Text style={[s.emptyTxt, stepStyle(2)]}>
+                There is no reccomendations now
+              </Animated.Text>
 
               <Animated.View style={[stepStyle(2), { alignSelf: 'stretch' }]}>
                 <Pressable style={[s.bigBtn, { marginTop: 14 * SZ }]} onPress={() => nav.navigate('TIPS')}>
@@ -211,6 +201,10 @@ export default function SavedScreen() {
             </>
           ) : (
             <>
+              <View style={s.headerPill}>
+                <Text style={s.headerPillTxt}>SAVED reccomendations</Text>
+              </View>
+
               {savedTips.map((tip, i) => (
                 <Animated.View key={tip.id} style={[s.card, itemStyle(i)]}>
                   <Text style={s.tipTitle}>{tip.title}</Text>

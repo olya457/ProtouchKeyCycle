@@ -1,4 +1,3 @@
-
 import React, { useMemo, useRef, useState, useCallback } from 'react';
 import {
   SafeAreaView,
@@ -10,9 +9,11 @@ import {
   Dimensions,
   Animated,
   Easing,
+  Platform,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import Clipboard from '@react-native-clipboard/clipboard';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const C = {
   bg: '#C6021E',
@@ -29,15 +30,19 @@ const C = {
 const TAB_BAR_H = 100;
 const { width: W, height: H } = Dimensions.get('window');
 const isSmall = W < 360 || H < 680;
+const isBigIPhone = Platform.OS === 'ios' && Math.max(W, H) >= 900;
+const TOP_DELTA = Platform.OS === 'android' ? 20 : (isBigIPhone ? -20 : 0);
 
-const FS = isSmall ? 0.94 : 1;        
-const SZ = isSmall ? 0.92 : 1;       
+const FS = isSmall ? 0.94 : 1;
+const SZ = isSmall ? 0.92 : 1;
 const fs = (n: number) => Math.round(n * FS);
 
 export default function PasswordScreen() {
   const [pwd, setPwd] = useState<string>('');
   const [visible, setVisible] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
+  const insets = useSafeAreaInsets();
+  const topPad = Math.max(12, insets.top + 8 + TOP_DELTA);
 
   const hasPwd = pwd.length > 0;
 
@@ -49,7 +54,7 @@ export default function PasswordScreen() {
 
   const contX = useRef(new Animated.Value(W * 0.5)).current;
   const contScale = useRef(new Animated.Value(0.98)).current;
-  const contTilt = useRef(new Animated.Value(1)).current; 
+  const contTilt = useRef(new Animated.Value(1)).current;
   const contOpacity = useRef(new Animated.Value(0)).current;
 
   const runEnter = useCallback(() => {
@@ -139,13 +144,12 @@ export default function PasswordScreen() {
           ],
         }}
       >
-        <View style={s.container}>
-    
+        <View style={[s.container, { paddingTop: topPad }]}>
+
           <Animated.View style={[s.headerPill, stepStyle(0)]}>
             <Text style={s.headerPillTxt}>Password generator</Text>
           </Animated.View>
 
-    
           <Animated.Image
             source={require('../assets/lock-shield.png')}
             style={[
@@ -308,7 +312,7 @@ const s = StyleSheet.create({
   copiedBubble: {
     position: 'absolute',
     right: 0,
-    top: -34 * SZ,
+    bottom: 34 * SZ,
     backgroundColor: C.white,
     borderRadius: 12 * SZ,
     paddingHorizontal: 10 * SZ,
