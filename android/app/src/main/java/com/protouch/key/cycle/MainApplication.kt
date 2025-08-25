@@ -1,4 +1,4 @@
-package com.protouchkeycycle
+package com.protouch.key.cycle
 
 import android.app.Application
 import com.facebook.react.PackageList

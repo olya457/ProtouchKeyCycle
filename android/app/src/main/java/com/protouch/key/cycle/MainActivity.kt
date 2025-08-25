@@ -1,4 +1,4 @@
-package com.protouchkeycycle
+package com.protouch.key.cycle
 
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
