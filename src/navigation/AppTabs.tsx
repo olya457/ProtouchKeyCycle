@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import type { RootStackParamList } from './AppNavigator';
+import type { RootStackParamList } from './RootNavigator';
 
 import NotificatorScreen from '../screens/NotificatorScreen';
 import PasswordScreen from '../screens/PasswordScreen';
